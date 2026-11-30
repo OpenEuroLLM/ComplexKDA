@@ -13,6 +13,7 @@ from fla.ops.backends import dispatch
 from fla.ops.common.chunk_delta_h import chunk_gated_delta_rule_bwd_dhu, chunk_gated_delta_rule_fwd_h
 from fla.ops.cp import FLACPContext
 from fla.ops.cp.chunk_delta_h import chunk_gated_delta_rule_bwd_dhu_pre_process, expand_h0
+from fla.ops.kda.akk_precision import dot_akk
 from fla.ops.kda.chunk_intra import chunk_kda_bwd_intra
 from fla.ops.kda.gate import kda_gate_bwd, kda_gate_chunk_cumsum
 from fla.ops.kda.wy_fast import recompute_w_u_fwd
@@ -263,7 +264,7 @@ def chunk_kda_bwd_kernel_wy_dqkg_fused(
 
                 b_dA += tl.dot(b_dv, tl.trans(b_v))
 
-                b_dvb = tl.dot(b_A, b_dv)
+                b_dvb = dot_akk(b_A, b_dv)
                 b_dv2 = b_dvb * b_beta[:, None]
                 b_db += tl.sum(b_dvb * b_v, 1)
 
@@ -278,9 +279,9 @@ def chunk_kda_bwd_kernel_wy_dqkg_fused(
         b_kg = b_k * b_gk_exp
 
         b_dw = -b_dw.to(b_A.dtype)
-        b_dA += tl.dot(b_dw, tl.trans(b_kg.to(b_A.dtype)))
+        b_dA += dot_akk(b_dw, tl.trans(b_kg))
 
-        b_dkgb = tl.dot(b_A, b_dw)
+        b_dkgb = dot_akk(b_A, b_dw)
         b_db += tl.sum(b_dkgb * b_kg, 1)
 
         p_q = q + o_t[:, None] * (H*K) + o_k[None, :]
@@ -299,8 +300,8 @@ def chunk_kda_bwd_kernel_wy_dqkg_fused(
 
     m_A = (o_t[:, None] > o_t[None, :]) & (m_t[:, None] & m_t)
     b_dA = tl.where(m_A, b_dA * b_beta[None, :], 0)
-    b_dA = tl.dot(b_dA.to(b_A.dtype), b_A)
-    b_dA = tl.dot(b_A, b_dA.to(b_A.dtype))
+    b_dA = dot_akk(b_dA.to(b_A.dtype), b_A)
+    b_dA = dot_akk(b_A, b_dA)
     b_dA = tl.where(m_A, -b_dA, 0)
 
     m_dA = m_t[:, None] & (o_A[None, :] < BT)

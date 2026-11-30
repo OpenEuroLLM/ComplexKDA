@@ -10,6 +10,7 @@ import triton
 import triton.language as tl
 
 from fla.ops.backends import dispatch
+from fla.ops.kda.akk_precision import dot_akk
 from fla.ops.utils import prepare_chunk_indices
 from fla.ops.utils.cache import fla_cache_autotune
 from fla.ops.utils.op import exp2
@@ -96,7 +97,7 @@ def recompute_w_u_fwd_kda_kernel(
         p_u = u + o_t[:, None] * (HV*V) + o_v[None, :]
         b_v = tl.load(p_v, mask=m_v, other=0.0)
         b_vb = (b_v * b_b[:, None]).to(b_v.dtype)
-        b_u = tl.dot(b_A, b_vb)
+        b_u = dot_akk(b_A, b_vb)
         tl.store(p_u, b_u.to(p_u.dtype.element_ty), mask=m_v)
 
     for i_k in range(tl.cdiv(K, BK)):
@@ -124,7 +125,7 @@ def recompute_w_u_fwd_kda_kernel(
             p_kg = kg + o_t[:, None] * (HV*K) + o_k[None, :]
             tl.store(p_kg, b_kg.to(p_kg.dtype.element_ty), mask=m_tk)
 
-        b_w = tl.dot(b_A, b_kb.to(b_k.dtype))
+        b_w = dot_akk(b_A, b_kb)
         tl.store(p_w, b_w.to(p_w.dtype.element_ty), mask=m_tk)
 
 

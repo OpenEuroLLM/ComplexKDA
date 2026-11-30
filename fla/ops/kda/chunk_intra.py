@@ -10,6 +10,7 @@ import triton
 import triton.language as tl
 
 from fla.ops.backends import dispatch
+from fla.ops.kda.akk_precision import akk_dtype
 from fla.ops.kda.chunk_intra_token_parallel import chunk_kda_fwd_intra_token_parallel
 from fla.ops.kda.wy_fast import recompute_w_u_fwd
 from fla.ops.utils import prepare_chunk_indices
@@ -816,7 +817,7 @@ def chunk_kda_fwd_intra(
 
     Aqk = torch.empty(B, T, HV, BT, device=k.device, dtype=k.dtype)
     # Akk must be zero-initialized - kernel only writes lower triangular
-    Akk = torch.zeros(B, T, HV, BT, device=k.device, dtype=k.dtype)
+    Akk = torch.zeros(B, T, HV, BT, device=k.device, dtype=akk_dtype(k.dtype))  # fp32: fla.ops.kda.akk_precision
     # Separate fp32 buffer for diagonal 16x16 blocks (for precision in solve_tril)
     Akkd = torch.empty(B, T, HV, BC, device=k.device, dtype=torch.float32)
 

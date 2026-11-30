@@ -29,6 +29,11 @@ def resolve_implementation(name, q, v, use_qk_l2norm_in_kernel, cp_context):
     from fla.ops.kda.chunk_bwd import chunk_kda_bwd_wy_dqkg_fused
     from fla.ops.kda.chunk_intra import chunk_kda_bwd_intra
 
+    from fla.ops.kda.akk_precision import akk_fp32
+    if akk_fp32():  # the TileLang / optimized wy backwards read a bf16 Akk
+        name = 'triton' if q.is_cuda and cp_context is None else 'auto'
+        if name == 'auto':
+            return KDAImplementation('auto')
     if name is None:
         from fla.ops.backends import _DISPATCH_DISABLED
         from fla.ops.kda.backends.tilelang import KDATileLangBackend
